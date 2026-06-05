@@ -79,7 +79,17 @@ func (h *Handler) OnTextChanged(args ...interface{}) {
 
 		// リクエストが生き残っていれば描画
 		if ctx.Err() == nil {
-			if err := editor.DrawGhostText(h.nvim, h.NsID, row, col, content); err != nil {
+			// 描画直前にカーソル位置を再取得し、移動していたらスキップ
+			_, _, currentRow, currentCol, err := editor.GetCursorContext(h.nvim)
+			if err != nil {
+				log.Printf("❌ GetCursorContext (re-fetch) error: %v", err)
+				return
+			}
+			if currentRow != row || currentCol != col {
+				log.Println("⏭️ Cursor moved, skipping ghost text")
+				return
+			}
+			if err := editor.DrawGhostText(h.nvim, h.NsID, currentRow, currentCol, content); err != nil {
 				log.Printf("❌ DrawGhostText error: %v", err)
 			} else {
 				log.Println("✅ Ghost text drawn!")

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"strings"
+
 	"github.com/neovim/go-client/nvim"
 )
 
@@ -51,9 +53,22 @@ func DrawGhostText(v *nvim.Nvim, nsID int, row, col int, text string) error {
 		return nil
 	}
 
+	lines := strings.Split(text, "\n")
+
 	extmarkOpts := map[string]interface{}{
-		"virt_text":     [][]interface{}{{text, "Comment"}},
+		"virt_text":     [][]interface{}{{lines[0], "Comment"}},
 		"virt_text_pos": "inline",
+		"hl_mode":       "combine",
 	}
+
+	// 複数行の場合、2行目以降は virt_lines で描画
+	if len(lines) > 1 {
+		var virtLines [][][]interface{}
+		for _, line := range lines[1:] {
+			virtLines = append(virtLines, [][]interface{}{{line, "Comment"}})
+		}
+		extmarkOpts["virt_lines"] = virtLines
+	}
+
 	return v.Call("nvim_buf_set_extmark", nil, buffer, nsID, row, col, extmarkOpts)
 }

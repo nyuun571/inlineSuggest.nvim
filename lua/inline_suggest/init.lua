@@ -89,11 +89,32 @@ function M.setup_keymaps()
         if #extmarks > 0 then
             local details = extmarks[1][4]
             if details.virt_text and #details.virt_text > 0 then
+                -- 1行目のテキストを取得
                 local suggest_text = details.virt_text[1][1]
-                local line = vim.api.nvim_get_current_line()
-                local new_line = string.sub(line, 1, col) .. suggest_text .. string.sub(line, col + 1)
-                vim.api.nvim_set_current_line(new_line)
-                vim.api.nvim_win_set_cursor(0, {row + 1, col + string.len(suggest_text)})
+
+                -- virt_lines（2行目以降）があれば結合
+                if details.virt_lines and #details.virt_lines > 0 then
+                    for _, vline in ipairs(details.virt_lines) do
+                        if vline[1] then
+                            suggest_text = suggest_text .. "\n" .. vline[1][1]
+                        end
+                    end
+                end
+
+                local current_line = vim.api.nvim_get_current_line()
+                local before = string.sub(current_line, 1, col)
+                local after = string.sub(current_line, col + 1)
+                local lines = vim.split(suggest_text, "\n", { plain = true })
+
+                -- 最初の行にカーソル前のテキストを結合
+                lines[1] = before .. lines[1]
+                -- 最後の行にカーソル後のテキストを結合
+                lines[#lines] = lines[#lines] .. after
+
+                vim.api.nvim_buf_set_lines(0, row, row + 1, false, lines)
+                -- カーソルを挿入テキストの末尾に移動
+                local last_inserted = lines[#lines]
+                vim.api.nvim_win_set_cursor(0, {row + #lines, #last_inserted - #after})
                 vim.api.nvim_buf_clear_namespace(0, ns_id, 0, -1)
                 return
             end
